@@ -1,122 +1,150 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, useEffect } from 'react';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+const API = 'http://localhost:3001/api';
+
+export default function App() {
+  const [lists, setLists] = useState([]);
+  const [activeListId, setActiveListId] = useState(null);
+  const [tasks, setTasks] = useState([]);
+  const [newListName, setNewListName] = useState('');
+  const [newTaskText, setNewTaskText] = useState('');
+
+  // Load all lists when the page first opens
+  useEffect(() => {
+    loadLists();
+  }, []);
+
+  // Load tasks whenever the selected list changes
+  useEffect(() => {
+    if (activeListId) loadTasks(activeListId);
+    else setTasks([]);
+  }, [activeListId]);
+
+  async function loadLists() {
+    const res = await fetch(`${API}/lists`);
+    const data = await res.json();
+    setLists(data);
+    if (data.length > 0 && !activeListId) setActiveListId(data[0].id);
+  }
+
+  async function loadTasks(listId) {
+    const res = await fetch(`${API}/lists/${listId}/tasks`);
+    setTasks(await res.json());
+  }
+
+  async function addList(e) {
+    e.preventDefault();
+    const name = newListName.trim();
+    if (!name) return;
+    const res = await fetch(`${API}/lists`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const created = await res.json();
+    setNewListName('');
+    await loadLists();
+    setActiveListId(created.id);
+  }
+
+  async function addTask(e) {
+    e.preventDefault();
+    const text = newTaskText.trim();
+    if (!text || !activeListId) return;
+    await fetch(`${API}/lists/${activeListId}/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    setNewTaskText('');
+    loadTasks(activeListId);
+  }
+
+  async function toggleTask(task) {
+    await fetch(`${API}/tasks/${task.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_done: !task.is_done }),
+    });
+    loadTasks(activeListId);
+  }
+
+  async function resetList() {
+    await fetch(`${API}/lists/${activeListId}/reset`, { method: 'POST' });
+    loadTasks(activeListId);
+  }
+
+  const activeList = lists.find((l) => l.id === activeListId);
+  const doneCount = tasks.filter((t) => t.is_done).length;
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app">
+      <aside className="sidebar">
+        <h2>My Lists</h2>
+        <ul>
+          {lists.map((list) => (
+            <li key={list.id}>
+              <button
+                className={list.id === activeListId ? 'list-btn active' : 'list-btn'}
+                onClick={() => setActiveListId(list.id)}
+              >
+                {list.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={addList} className="inline-form">
+          <input
+            value={newListName}
+            onChange={(e) => setNewListName(e.target.value)}
+            placeholder="New list name"
+          />
+          <button type="submit">Add</button>
+        </form>
+      </aside>
 
-      <div className="ticks"></div>
+      <main className="main">
+        {!activeList ? (
+          <p className="empty">Create a list to get started.</p>
+        ) : (
+          <>
+            <div className="main-header">
+              <h1>{activeList.name}</h1>
+              <button onClick={resetList} disabled={doneCount === 0}>
+                Reset list
+              </button>
+            </div>
+            <p className="progress">
+              {doneCount} of {tasks.length} done
+            </p>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+            <form onSubmit={addTask} className="inline-form">
+              <input
+                value={newTaskText}
+                onChange={(e) => setNewTaskText(e.target.value)}
+                placeholder="Add a task"
+              />
+              <button type="submit">Add</button>
+            </form>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+            <ul className="tasks">
+              {tasks.map((task) => (
+                <li key={task.id} className={task.is_done ? 'done' : ''}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!task.is_done}
+                      onChange={() => toggleTask(task)}
+                    />
+                    <span>{task.text}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </main>
+    </div>
+  );
 }
-
-export default App
