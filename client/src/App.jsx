@@ -75,6 +75,20 @@ export default function App() {
     loadTasks(activeListId);
   }
 
+  async function deleteTask(taskId) {
+    await fetch(`${API}/tasks/${taskId}`, { method: 'DELETE' });
+    loadTasks(activeListId);
+  }
+
+  async function deleteList() {
+    if (!window.confirm(`Delete "${activeList.name}" and all its tasks?`)) return;
+    await fetch(`${API}/lists/${activeListId}`, { method: 'DELETE' });
+    const res = await fetch(`${API}/lists`);
+    const data = await res.json();
+    setLists(data);
+    setActiveListId(data.length > 0 ? data[0].id : null);
+  }
+
   const activeList = lists.find((l) => l.id === activeListId);
   const doneCount = tasks.filter((t) => t.is_done).length;
 
@@ -114,6 +128,7 @@ export default function App() {
               <button onClick={resetList} disabled={doneCount === 0}>
                 Reset list
               </button>
+              <button onClick={deleteList}>Delete list</button>              
             </div>
             <p className="progress">
               {doneCount} of {tasks.length} done
@@ -139,6 +154,9 @@ export default function App() {
                     />
                     <span>{task.text}</span>
                   </label>
+                  <button onClick={() => deleteTask(task.id)} aria-label="Delete task">
+    ✕
+     </button>
                 </li>
               ))}
             </ul>

@@ -80,3 +80,14 @@
   padding: 2rem;
   color: #888;
 }
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.tasks li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

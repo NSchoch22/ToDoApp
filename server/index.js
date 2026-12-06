@@ -41,4 +41,21 @@ app.post('/api/lists/:id/reset', (req, res) => {
   res.sendStatus(204);
 });
 
+app.delete('/api/tasks/:id', (req, res) => {
+  db.prepare(`
+    DELETE FROM tasks
+    WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+  `).run(req.params.id, USER_ID);
+  res.sendStatus(204);
+});
+
+app.delete('/api/lists/:id', (req, res) => {
+  const list = db.prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
+    .get(req.params.id, USER_ID);
+  if (!list) return res.sendStatus(404);
+  db.prepare('DELETE FROM tasks WHERE list_id = ?').run(list.id);
+  db.prepare('DELETE FROM lists WHERE id = ?').run(list.id);
+  res.sendStatus(204);
+});
+
 app.listen(3001, () => console.log('API on http://localhost:3001'));
