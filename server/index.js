@@ -1,0 +1,44 @@
+const express = require('express');
+const cors = require('cors');
+const db = require('./db');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const USER_ID = 1; // hardcoded test account; replaced by real auth later
+
+app.get('/api/lists', (req, res) => {
+  res.json(db.prepare('SELECT * FROM lists WHERE user_id = ?').all(USER_ID));
+});
+
+app.post('/api/lists', (req, res) => {
+  const info = db.prepare('INSERT INTO lists (user_id, name) VALUES (?, ?)')
+    .run(USER_ID, req.body.name);
+  res.status(201).json({ id: info.lastInsertRowid, name: req.body.name });
+});
+
+app.get('/api/lists/:id/tasks', (req, res) => {
+  res.json(db.prepare(`
+    SELECT t.* FROM tasks t JOIN lists l ON l.id = t.list_id
+    WHERE l.id = ? AND l.user_id = ?`).all(req.params.id, USER_ID));
+});
+
+app.post('/api/lists/:id/tasks', (req, res) => {
+  const info = db.prepare('INSERT INTO tasks (list_id, text) VALUES (?, ?)')
+    .run(req.params.id, req.body.text);
+  res.status(201).json({ id: info.lastInsertRowid });
+});
+
+app.patch('/api/tasks/:id', (req, res) => {
+  db.prepare('UPDATE tasks SET is_done = ? WHERE id = ?')
+    .run(req.body.is_done ? 1 : 0, req.params.id);
+  res.sendStatus(204);
+});
+
+app.post('/api/lists/:id/reset', (req, res) => {
+  db.prepare('UPDATE tasks SET is_done = 0 WHERE list_id = ?').run(req.params.id);
+  res.sendStatus(204);
+});
+
+app.listen(3001, () => console.log('API on http://localhost:3001'));
