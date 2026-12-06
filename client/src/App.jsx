@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import './App.css';
 
 const API = 'http://localhost:3001/api';
@@ -9,6 +9,9 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [newListName, setNewListName] = useState('');
   const [newTaskText, setNewTaskText] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState('');
+  const cancelledRef = useRef(false);
 
   // Load all lists when the page first opens
   useEffect(() => {
@@ -89,6 +92,39 @@ export default function App() {
     setActiveListId(data.length > 0 ? data[0].id : null);
   }
 
+  async function clearCompleted() {
+    await fetch(`${API}/lists/${activeListId}/completed`, { method: 'DELETE' });
+    loadTasks(activeListId);
+  }
+
+  function startEdit(task) {
+    cancelledRef.current = false;
+    setEditingId(task.id);
+    setEditText(task.text);
+  }
+
+  function cancelEdit() {
+    cancelledRef.current = true;
+    setEditingId(null);
+  }
+
+  async function saveEdit() {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    const id = editingId;
+    const text = editText.trim();
+    setEditingId(null);
+    if (!id || !text) return;
+    await fetch(`${API}/tasks/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    loadTasks(activeListId);
+  }
+
   const activeList = lists.find((l) => l.id === activeListId);
   const doneCount = tasks.filter((t) => t.is_done).length;
 
@@ -125,10 +161,15 @@ export default function App() {
           <>
             <div className="main-header">
               <h1>{activeList.name}</h1>
-              <button onClick={resetList} disabled={doneCount === 0}>
-                Reset list
-              </button>
-              <button onClick={deleteList}>Delete list</button>              
+              <div className="header-actions">
+                <button onClick={clearCompleted} disabled={doneCount === 0}>
+                  Clear completed
+                </button>
+                <button onClick={resetList} disabled={doneCount === 0}>
+                  Reset list
+                </button>
+                <button onClick={deleteList}>Delete list</button>
+              </div>
             </div>
             <p className="progress">
               {doneCount} of {tasks.length} done
@@ -146,17 +187,31 @@ export default function App() {
             <ul className="tasks">
               {tasks.map((task) => (
                 <li key={task.id} className={task.is_done ? 'done' : ''}>
-                  <label>
+                  {editingId === task.id ? (
                     <input
-                      type="checkbox"
-                      checked={!!task.is_done}
-                      onChange={() => toggleTask(task)}
+                      className="edit-input"
+                      autoFocus
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      onBlur={saveEdit}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveEdit();
+                        if (e.key === 'Escape') cancelEdit();
+                      }}
                     />
-                    <span>{task.text}</span>
-                  </label>
+                  ) : (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!task.is_done}
+                        onChange={() => toggleTask(task)}
+                      />
+                      <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
+                    </label>
+                  )}
                   <button onClick={() => deleteTask(task.id)} aria-label="Delete task">
-    ✕
-     </button>
+                    ✕
+                  </button>
                 </li>
               ))}
             </ul>

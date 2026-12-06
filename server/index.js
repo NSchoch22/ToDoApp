@@ -31,8 +31,24 @@ app.post('/api/lists/:id/tasks', (req, res) => {
 });
 
 app.patch('/api/tasks/:id', (req, res) => {
-  db.prepare('UPDATE tasks SET is_done = ? WHERE id = ?')
-    .run(req.body.is_done ? 1 : 0, req.params.id);
+  const { is_done, text } = req.body;
+
+  if (text !== undefined) {
+    const trimmed = String(text).trim();
+    if (!trimmed) return res.sendStatus(400);
+    db.prepare(`
+      UPDATE tasks SET text = ?
+      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+    `).run(trimmed, req.params.id, USER_ID);
+  }
+
+  if (is_done !== undefined) {
+    db.prepare(`
+      UPDATE tasks SET is_done = ?
+      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+    `).run(is_done ? 1 : 0, req.params.id, USER_ID);
+  }
+
   res.sendStatus(204);
 });
 
@@ -55,6 +71,15 @@ app.delete('/api/lists/:id', (req, res) => {
   if (!list) return res.sendStatus(404);
   db.prepare('DELETE FROM tasks WHERE list_id = ?').run(list.id);
   db.prepare('DELETE FROM lists WHERE id = ?').run(list.id);
+  res.sendStatus(204);
+});
+
+app.delete('/api/lists/:id/completed', (req, res) => {
+  db.prepare(`
+    DELETE FROM tasks
+    WHERE list_id = ? AND is_done = 1
+      AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+  `).run(req.params.id, USER_ID);
   res.sendStatus(204);
 });
 
