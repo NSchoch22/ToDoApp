@@ -101,3 +101,15 @@
   padding: 6px;
   margin-right: 8px;
 }
+
+.filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 1rem;
+}
+
+.filter-btn.active {
+  font-weight: bold;
+  background: #646cff;
+  color: white;
+}

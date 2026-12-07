@@ -11,6 +11,7 @@ export default function App() {
   const [newTaskText, setNewTaskText] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editText, setEditText] = useState('');
+  const [filter, setFilter] = useState('all');
   const cancelledRef = useRef(false);
 
   // Load all lists when the page first opens
@@ -128,6 +129,12 @@ export default function App() {
   const activeList = lists.find((l) => l.id === activeListId);
   const doneCount = tasks.filter((t) => t.is_done).length;
 
+  const visibleTasks = tasks.filter((t) => {
+    if (filter === 'active') return !t.is_done;
+    if (filter === 'done') return !!t.is_done;
+    return true;
+  });
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -175,6 +182,22 @@ export default function App() {
               {doneCount} of {tasks.length} done
             </p>
 
+            <div className="filters">
+              {[
+                ['all', 'All'],
+                ['active', 'Active'],
+                ['done', 'Done'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  className={filter === value ? 'filter-btn active' : 'filter-btn'}
+                  onClick={() => setFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <form onSubmit={addTask} className="inline-form">
               <input
                 value={newTaskText}
@@ -185,7 +208,7 @@ export default function App() {
             </form>
 
             <ul className="tasks">
-              {tasks.map((task) => (
+              {visibleTasks.map((task) => (
                 <li key={task.id} className={task.is_done ? 'done' : ''}>
                   {editingId === task.id ? (
                     <input
@@ -214,6 +237,9 @@ export default function App() {
                   </button>
                 </li>
               ))}
+              {tasks.length > 0 && visibleTasks.length === 0 && (
+                <p className="empty">No {filter} tasks.</p>
+              )}
             </ul>
           </>
         )}
