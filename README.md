@@ -11,10 +11,10 @@ A simple project-management-style to-do list. Create lists, add tasks, check the
 - Edit a task by double-clicking its text
 - Delete individual tasks
 - Filter tasks by all, active, or done
+- Set due dates with overdue tasks highlighted in red
 - **Clear completed** removes checked tasks
 - **Reset list** unchecks everything so the list can be reused
 - **Delete list** deletes the entire list and its contents
-
 
 ## Tech stack
 
@@ -127,7 +127,7 @@ All routes currently act on a hardcoded test user.
 ## Roadmap
 
 - [X] Filters (all / active / done)
-- [ ] Due dates
+- [X] Due dates
 - [ ] Task priorities
 - [ ] User accounts (sign up, log in, private lists)
 - [ ] Shared lists
