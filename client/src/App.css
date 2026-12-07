@@ -113,3 +113,18 @@
   background: #646cff;
   color: white;
 }
+
+.due-input {
+  margin: 0 8px;
+  padding: 4px;
+}
+
+.tasks li.overdue .due-input {
+  color: #d33;
+  border-color: #d33;
+  font-weight: bold;
+}
+
+.tasks li.overdue span {
+  color: #d33;
+}

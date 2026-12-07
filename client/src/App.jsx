@@ -12,6 +12,7 @@ export default function App() {
   const [editingId, setEditingId] = useState(null);
   const [editText, setEditText] = useState('');
   const [filter, setFilter] = useState('all');
+  const [newTaskDue, setNewTaskDue] = useState('');
   const cancelledRef = useRef(false);
 
   // Load all lists when the page first opens
@@ -59,9 +60,10 @@ export default function App() {
     await fetch(`${API}/lists/${activeListId}/tasks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, due_date: newTaskDue }),
     });
     setNewTaskText('');
+    setNewTaskDue('');
     loadTasks(activeListId);
   }
 
@@ -126,6 +128,15 @@ export default function App() {
     loadTasks(activeListId);
   }
 
+  async function updateDue(task, value) {
+    await fetch(`${API}/tasks/${task.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ due_date: value }),
+    });
+    loadTasks(activeListId);
+  }
+
   const activeList = lists.find((l) => l.id === activeListId);
   const doneCount = tasks.filter((t) => t.is_done).length;
 
@@ -134,6 +145,10 @@ export default function App() {
     if (filter === 'done') return !!t.is_done;
     return true;
   });
+
+  const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
+  const isOverdue = (task) =>
+    task.due_date && task.due_date < today && !task.is_done;
 
   return (
     <div className="app">
@@ -204,12 +219,20 @@ export default function App() {
                 onChange={(e) => setNewTaskText(e.target.value)}
                 placeholder="Add a task"
               />
+              <input
+                type="date"
+                value={newTaskDue}
+                onChange={(e) => setNewTaskDue(e.target.value)}
+              />
               <button type="submit">Add</button>
             </form>
 
             <ul className="tasks">
               {visibleTasks.map((task) => (
-                <li key={task.id} className={task.is_done ? 'done' : ''}>
+                <li
+                  key={task.id}
+                  className={`${task.is_done ? 'done' : ''} ${isOverdue(task) ? 'overdue' : ''}`}
+                >
                   {editingId === task.id ? (
                     <input
                       className="edit-input"
@@ -232,6 +255,13 @@ export default function App() {
                       <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
                     </label>
                   )}
+                  <input
+                    type="date"
+                    className="due-input"
+                    value={task.due_date || ''}
+                    onChange={(e) => updateDue(task, e.target.value)}
+                    aria-label="Due date"
+                  />
                   <button onClick={() => deleteTask(task.id)} aria-label="Delete task">
                     ✕
                   </button>

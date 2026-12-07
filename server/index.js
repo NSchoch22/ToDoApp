@@ -12,10 +12,19 @@ app.get('/api/lists', (req, res) => {
   res.json(db.prepare('SELECT * FROM lists WHERE user_id = ?').all(USER_ID));
 });
 
-app.post('/api/lists', (req, res) => {
-  const info = db.prepare('INSERT INTO lists (user_id, name) VALUES (?, ?)')
-    .run(USER_ID, req.body.name);
-  res.status(201).json({ id: info.lastInsertRowid, name: req.body.name });
+app.post('/api/lists/:id/tasks', (req, res) => {
+  const list = db.prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
+    .get(req.params.id, USER_ID);
+  if (!list) return res.sendStatus(404);
+
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(req.body.due_date || '')
+    ? req.body.due_date
+    : null;
+
+  const info = db.prepare(
+    'INSERT INTO tasks (list_id, text, due_date) VALUES (?, ?, ?)'
+  ).run(list.id, req.body.text, due);
+  res.status(201).json({ id: info.lastInsertRowid });
 });
 
 app.get('/api/lists/:id/tasks', (req, res) => {
@@ -31,7 +40,7 @@ app.post('/api/lists/:id/tasks', (req, res) => {
 });
 
 app.patch('/api/tasks/:id', (req, res) => {
-  const { is_done, text } = req.body;
+  const { is_done, text, due_date } = req.body;
 
   if (text !== undefined) {
     const trimmed = String(text).trim();
@@ -47,6 +56,14 @@ app.patch('/api/tasks/:id', (req, res) => {
       UPDATE tasks SET is_done = ?
       WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
     `).run(is_done ? 1 : 0, req.params.id, USER_ID);
+  }
+
+  if (due_date !== undefined) {
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(due_date || '') ? due_date : null;
+    db.prepare(`
+      UPDATE tasks SET due_date = ?
+      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+    `).run(due, req.params.id, USER_ID);
   }
 
   res.sendStatus(204);

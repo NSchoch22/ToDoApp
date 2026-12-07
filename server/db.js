@@ -22,4 +22,10 @@ db.exec(`
 db.prepare('INSERT OR IGNORE INTO users (id, email) VALUES (1, ?)')
   .run('test@example.com');
 
+  // Add due_date to tasks if it isn't there yet
+const taskColumns = db.prepare('PRAGMA table_info(tasks)').all();
+if (!taskColumns.some((c) => c.name === 'due_date')) {
+  db.exec('ALTER TABLE tasks ADD COLUMN due_date TEXT');
+}
+
 module.exports = db;
