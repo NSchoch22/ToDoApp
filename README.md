@@ -12,6 +12,8 @@ A simple project-management-style to-do list. Create lists, add tasks, check the
 - Delete individual tasks
 - Filter tasks by all, active, or done
 - Set due dates with overdue tasks highlighted in red
+- Assign tasks priorities (low, medium, high) with color-coded edges.
+- Sort tasks by order added, priority, or due date.
 - **Clear completed** removes checked tasks
 - **Reset list** unchecks everything so the list can be reused
 - **Delete list** deletes the entire list and its contents
@@ -128,7 +130,7 @@ All routes currently act on a hardcoded test user.
 
 - [X] Filters (all / active / done)
 - [X] Due dates
-- [ ] Task priorities
+- [X] Task priorities
 - [ ] User accounts (sign up, log in, private lists)
 - [ ] Shared lists
 - [ ] Deployment
