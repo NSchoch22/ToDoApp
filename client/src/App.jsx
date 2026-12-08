@@ -2,6 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import './App.css';
 
 const API = 'http://localhost:3001/api';
+const PRIORITIES = [
+  [0, 'No priority'],
+  [1, 'Low'],
+  [2, 'Medium'],
+  [3, 'High'],
+];
 
 export default function App() {
   const [lists, setLists] = useState([]);
@@ -13,6 +19,8 @@ export default function App() {
   const [editText, setEditText] = useState('');
   const [filter, setFilter] = useState('all');
   const [newTaskDue, setNewTaskDue] = useState('');
+  const [newTaskPriority, setNewTaskPriority] = useState(0);
+  const [sortBy, setSortBy] = useState('added');
   const cancelledRef = useRef(false);
 
   // Load all lists when the page first opens
@@ -60,10 +68,15 @@ export default function App() {
     await fetch(`${API}/lists/${activeListId}/tasks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, due_date: newTaskDue }),
+      body: JSON.stringify({
+        text,
+        due_date: newTaskDue,
+        priority: newTaskPriority,
+      }),
     });
     setNewTaskText('');
     setNewTaskDue('');
+    setNewTaskPriority(0);
     loadTasks(activeListId);
   }
 
@@ -137,14 +150,34 @@ export default function App() {
     loadTasks(activeListId);
   }
 
+  async function updatePriority(task, value) {
+    await fetch(`${API}/tasks/${task.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ priority: Number(value) }),
+    });
+    loadTasks(activeListId);
+  }
+
   const activeList = lists.find((l) => l.id === activeListId);
   const doneCount = tasks.filter((t) => t.is_done).length;
 
-  const visibleTasks = tasks.filter((t) => {
-    if (filter === 'active') return !t.is_done;
-    if (filter === 'done') return !!t.is_done;
-    return true;
-  });
+  const visibleTasks = tasks
+    .filter((t) => {
+      if (filter === 'active') return !t.is_done;
+      if (filter === 'done') return !!t.is_done;
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'priority') return b.priority - a.priority || a.id - b.id;
+      if (sortBy === 'due') {
+        return (
+          (a.due_date || '9999').localeCompare(b.due_date || '9999') ||
+          a.id - b.id
+        );
+      }
+      return a.id - b.id;
+    });
 
   const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
   const isOverdue = (task) =>
@@ -210,7 +243,18 @@ export default function App() {
                 >
                   {label}
                 </button>
+
               ))}
+              <select
+                className="sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                aria-label="Sort tasks"
+              >
+                <option value="added">Sort: order added</option>
+                <option value="priority">Sort: priority</option>
+                <option value="due">Sort: due date</option>
+              </select>
             </div>
 
             <form onSubmit={addTask} className="inline-form">
@@ -224,6 +268,17 @@ export default function App() {
                 value={newTaskDue}
                 onChange={(e) => setNewTaskDue(e.target.value)}
               />
+              <select
+                value={newTaskPriority}
+                onChange={(e) => setNewTaskPriority(Number(e.target.value))}
+                aria-label="Priority"
+              >
+                {PRIORITIES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
               <button type="submit">Add</button>
             </form>
 
@@ -231,7 +286,8 @@ export default function App() {
               {visibleTasks.map((task) => (
                 <li
                   key={task.id}
-                  className={`${task.is_done ? 'done' : ''} ${isOverdue(task) ? 'overdue' : ''}`}
+                  className={`p-${task.priority} ${task.is_done ? 'done' : ''} ${isOverdue(task) ? 'overdue' : ''
+                    }`}
                 >
                   {editingId === task.id ? (
                     <input
@@ -255,6 +311,18 @@ export default function App() {
                       <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
                     </label>
                   )}
+                  <select
+                    className="priority-select"
+                    value={task.priority}
+                    onChange={(e) => updatePriority(task, e.target.value)}
+                    aria-label="Priority"
+                  >
+                    {PRIORITIES.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="date"
                     className="due-input"

@@ -12,6 +12,9 @@ app.get('/api/lists', (req, res) => {
   res.json(db.prepare('SELECT * FROM lists WHERE user_id = ?').all(USER_ID));
 });
 
+const cleanPriority = (p) =>
+  [0, 1, 2, 3].includes(Number(p)) ? Number(p) : 0;
+
 app.post('/api/lists/:id/tasks', (req, res) => {
   const list = db.prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
     .get(req.params.id, USER_ID);
@@ -22,8 +25,8 @@ app.post('/api/lists/:id/tasks', (req, res) => {
     : null;
 
   const info = db.prepare(
-    'INSERT INTO tasks (list_id, text, due_date) VALUES (?, ?, ?)'
-  ).run(list.id, req.body.text, due);
+    'INSERT INTO tasks (list_id, text, due_date, priority) VALUES (?, ?, ?, ?)'
+  ).run(list.id, req.body.text, due, cleanPriority(req.body.priority));
   res.status(201).json({ id: info.lastInsertRowid });
 });
 
@@ -40,7 +43,7 @@ app.post('/api/lists/:id/tasks', (req, res) => {
 });
 
 app.patch('/api/tasks/:id', (req, res) => {
-  const { is_done, text, due_date } = req.body;
+  const { is_done, text, due_date, priority } = req.body;
 
   if (text !== undefined) {
     const trimmed = String(text).trim();
@@ -64,6 +67,13 @@ app.patch('/api/tasks/:id', (req, res) => {
       UPDATE tasks SET due_date = ?
       WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
     `).run(due, req.params.id, USER_ID);
+  }
+
+  if (priority !== undefined) {
+    db.prepare(`
+      UPDATE tasks SET priority = ?
+      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+    `).run(cleanPriority(priority), req.params.id, USER_ID);
   }
 
   res.sendStatus(204);

@@ -28,4 +28,9 @@ if (!taskColumns.some((c) => c.name === 'due_date')) {
   db.exec('ALTER TABLE tasks ADD COLUMN due_date TEXT');
 }
 
+// Add priority to tasks if it isn't there yet (0 none, 1 low, 2 medium, 3 high)
+if (!taskColumns.some((c) => c.name === 'priority')) {
+  db.exec('ALTER TABLE tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 0');
+}
+
 module.exports = db;

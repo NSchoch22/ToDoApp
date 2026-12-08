@@ -128,3 +128,30 @@
 .tasks li.overdue span {
   color: #d33;
 }
+
+.tasks li {
+  border-left: 4px solid transparent;
+  padding-left: 8px;
+}
+
+.tasks li.p-1 {
+  border-left-color: #4a90d9;
+}
+
+.tasks li.p-2 {
+  border-left-color: #e8a317;
+}
+
+.tasks li.p-3 {
+  border-left-color: #d33;
+}
+
+.priority-select {
+  margin-left: 8px;
+  padding: 4px;
+}
+
+.sort-select {
+  margin-left: auto;
+  padding: 4px;
+}
