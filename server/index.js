@@ -1,10 +1,14 @@
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const db = require('./db');
+const { router: authRouter, requireAuth } = require('./auth');
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+app.use(cookieParser());
 app.use(express.json());
+app.use('/api/auth', authRouter);
 
 const USER_ID = 1; // hardcoded test account; replaced by real auth later
 
