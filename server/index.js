@@ -8,100 +8,50 @@ const app = express();
 app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
+
+// Public routes: sign up, log in, log out
 app.use('/api/auth', authRouter);
 
-const USER_ID = 1; // hardcoded test account; replaced by real auth later
+// Everything below this line requires a logged-in user.
+// requireAuth sets req.user, so routes can use req.user.id.
+app.use('/api', requireAuth);
 
-app.get('/api/lists', (req, res) => {
-  res.json(db.prepare('SELECT * FROM lists WHERE user_id = ?').all(USER_ID));
-});
-
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const cleanPriority = (p) =>
   [0, 1, 2, 3].includes(Number(p)) ? Number(p) : 0;
 
-app.post('/api/lists/:id/tasks', (req, res) => {
-  const list = db.prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
-    .get(req.params.id, USER_ID);
+// ---------- Lists ----------
+
+app.get('/api/lists', (req, res) => {
+  res.json(
+    db.prepare('SELECT * FROM lists WHERE user_id = ?').all(req.user.id)
+  );
+});
+
+app.post('/api/lists', (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.sendStatus(400);
+  const info = db
+    .prepare('INSERT INTO lists (user_id, name) VALUES (?, ?)')
+    .run(req.user.id, name);
+  res.status(201).json({ id: Number(info.lastInsertRowid), name });
+});
+
+app.delete('/api/lists/:id', (req, res) => {
+  const list = db
+    .prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.user.id);
   if (!list) return res.sendStatus(404);
-
-  const due = /^\d{4}-\d{2}-\d{2}$/.test(req.body.due_date || '')
-    ? req.body.due_date
-    : null;
-
-  const info = db.prepare(
-    'INSERT INTO tasks (list_id, text, due_date, priority) VALUES (?, ?, ?, ?)'
-  ).run(list.id, req.body.text, due, cleanPriority(req.body.priority));
-  res.status(201).json({ id: info.lastInsertRowid });
-});
-
-app.get('/api/lists/:id/tasks', (req, res) => {
-  res.json(db.prepare(`
-    SELECT t.* FROM tasks t JOIN lists l ON l.id = t.list_id
-    WHERE l.id = ? AND l.user_id = ?`).all(req.params.id, USER_ID));
-});
-
-app.post('/api/lists/:id/tasks', (req, res) => {
-  const info = db.prepare('INSERT INTO tasks (list_id, text) VALUES (?, ?)')
-    .run(req.params.id, req.body.text);
-  res.status(201).json({ id: info.lastInsertRowid });
-});
-
-app.patch('/api/tasks/:id', (req, res) => {
-  const { is_done, text, due_date, priority } = req.body;
-
-  if (text !== undefined) {
-    const trimmed = String(text).trim();
-    if (!trimmed) return res.sendStatus(400);
-    db.prepare(`
-      UPDATE tasks SET text = ?
-      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
-    `).run(trimmed, req.params.id, USER_ID);
-  }
-
-  if (is_done !== undefined) {
-    db.prepare(`
-      UPDATE tasks SET is_done = ?
-      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
-    `).run(is_done ? 1 : 0, req.params.id, USER_ID);
-  }
-
-  if (due_date !== undefined) {
-    const due = /^\d{4}-\d{2}-\d{2}$/.test(due_date || '') ? due_date : null;
-    db.prepare(`
-      UPDATE tasks SET due_date = ?
-      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
-    `).run(due, req.params.id, USER_ID);
-  }
-
-  if (priority !== undefined) {
-    db.prepare(`
-      UPDATE tasks SET priority = ?
-      WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
-    `).run(cleanPriority(priority), req.params.id, USER_ID);
-  }
-
+  db.prepare('DELETE FROM tasks WHERE list_id = ?').run(list.id);
+  db.prepare('DELETE FROM lists WHERE id = ?').run(list.id);
   res.sendStatus(204);
 });
 
 app.post('/api/lists/:id/reset', (req, res) => {
-  db.prepare('UPDATE tasks SET is_done = 0 WHERE list_id = ?').run(req.params.id);
-  res.sendStatus(204);
-});
-
-app.delete('/api/tasks/:id', (req, res) => {
   db.prepare(`
-    DELETE FROM tasks
-    WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
-  `).run(req.params.id, USER_ID);
-  res.sendStatus(204);
-});
-
-app.delete('/api/lists/:id', (req, res) => {
-  const list = db.prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
-    .get(req.params.id, USER_ID);
-  if (!list) return res.sendStatus(404);
-  db.prepare('DELETE FROM tasks WHERE list_id = ?').run(list.id);
-  db.prepare('DELETE FROM lists WHERE id = ?').run(list.id);
+    UPDATE tasks SET is_done = 0
+    WHERE list_id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+  `).run(req.params.id, req.user.id);
   res.sendStatus(204);
 });
 
@@ -110,7 +60,75 @@ app.delete('/api/lists/:id/completed', (req, res) => {
     DELETE FROM tasks
     WHERE list_id = ? AND is_done = 1
       AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
-  `).run(req.params.id, USER_ID);
+  `).run(req.params.id, req.user.id);
+  res.sendStatus(204);
+});
+
+// ---------- Tasks ----------
+
+app.get('/api/lists/:id/tasks', (req, res) => {
+  res.json(
+    db.prepare(`
+      SELECT t.* FROM tasks t JOIN lists l ON l.id = t.list_id
+      WHERE l.id = ? AND l.user_id = ?
+    `).all(req.params.id, req.user.id)
+  );
+});
+
+app.post('/api/lists/:id/tasks', (req, res) => {
+  const list = db
+    .prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.user.id);
+  if (!list) return res.sendStatus(404);
+
+  const text = String(req.body.text || '').trim();
+  if (!text) return res.sendStatus(400);
+
+  const due = DATE_RE.test(req.body.due_date || '') ? req.body.due_date : null;
+
+  const info = db
+    .prepare(
+      'INSERT INTO tasks (list_id, text, due_date, priority) VALUES (?, ?, ?, ?)'
+    )
+    .run(list.id, text, due, cleanPriority(req.body.priority));
+  res.status(201).json({ id: Number(info.lastInsertRowid) });
+});
+
+app.patch('/api/tasks/:id', (req, res) => {
+  const { is_done, text, due_date, priority } = req.body;
+  const owned = 'list_id IN (SELECT id FROM lists WHERE user_id = ?)';
+
+  if (text !== undefined) {
+    const trimmed = String(text).trim();
+    if (!trimmed) return res.sendStatus(400);
+    db.prepare(`UPDATE tasks SET text = ? WHERE id = ? AND ${owned}`)
+      .run(trimmed, req.params.id, req.user.id);
+  }
+
+  if (is_done !== undefined) {
+    db.prepare(`UPDATE tasks SET is_done = ? WHERE id = ? AND ${owned}`)
+      .run(is_done ? 1 : 0, req.params.id, req.user.id);
+  }
+
+  if (due_date !== undefined) {
+    const due = DATE_RE.test(due_date || '') ? due_date : null;
+    db.prepare(`UPDATE tasks SET due_date = ? WHERE id = ? AND ${owned}`)
+      .run(due, req.params.id, req.user.id);
+  }
+
+  if (priority !== undefined) {
+    db.prepare(`UPDATE tasks SET priority = ? WHERE id = ? AND ${owned}`)
+      .run(cleanPriority(priority), req.params.id, req.user.id);
+  }
+
+  res.sendStatus(204);
+});
+
+app.delete('/api/tasks/:id', (req, res) => {
+  db.prepare(`
+    DELETE FROM tasks
+    WHERE id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
+  `).run(req.params.id, req.user.id);
   res.sendStatus(204);
 });
 
