@@ -155,3 +155,69 @@
   margin-left: auto;
   padding: 4px;
 }
+
+.auth-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, sans-serif;
+}
+
+.auth-card {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 1.5rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.auth-card h1 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+}
+
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auth-card input {
+  padding: 8px;
+}
+
+.auth-error {
+  color: #d33;
+  margin: 0;
+}
+
+.hint,
+.switch {
+  margin: 0;
+  color: #888;
+  font-size: 0.9rem;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #646cff;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.account {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ccc;
+  font-size: 0.85rem;
+  word-break: break-all;
+}
+
+.account button {
+  margin-top: 6px;
+}
