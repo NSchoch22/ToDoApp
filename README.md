@@ -1,7 +1,7 @@
 # ToDoApp
 A simple project-management-style to-do list. Create lists, add tasks, check them off, and reset a list to reuse it. Data is saved in a local database, so it persists between sessions.
 
-> **Status:** early development. The app currently runs with a single built-in test user. Real accounts are planned.
+> **Status:** early development. Create an account to get your own private lists. Everything runs locally, and each machine keeps its own database.
 
 ## Features
 
@@ -12,8 +12,10 @@ A simple project-management-style to-do list. Create lists, add tasks, check the
 - Delete individual tasks
 - Filter tasks by all, active, or done
 - Set due dates with overdue tasks highlighted in red
-- Assign tasks priorities (low, medium, high) with color-coded edges.
-- Sort tasks by order added, priority, or due date.
+- Assign tasks priorities (low, medium, high) with color-coded edges
+- Sort tasks by order added, priority, or due date
+- Sign up, sign in, log out of your account
+- Each account sees only its lists and tasks
 - **Clear completed** removes checked tasks
 - **Reset list** unchecks everything so the list can be reused
 - **Delete list** deletes the entire list and its contents
@@ -23,6 +25,7 @@ A simple project-management-style to-do list. Create lists, add tasks, check the
 - **Front end:** React + Vite (`client/`)
 - **Back end:** Node.js + Express (`server/`)
 - **Database:** SQLite via `better-sqlite3` (a single file, `todo.db`)
+- **Auth:** bcrypt-hashed passwords and cookie-based sessions
 
 ## Prerequisites
 
@@ -94,20 +97,23 @@ Stop either one with `Ctrl+C`. After changing any file in `server/`, stop and re
 
 ```
 .
-├── client/          React front end (Vite)
+├── client/                React front end (Vite)
 │   └── src/
-│       ├── App.jsx  Main UI and logic
-│       └── App.css  Styles
-├── server/          Express API and database
-│   ├── index.js     API routes
-│   └── db.js        Database setup and tables
+│       ├── App.jsx        Front door: Shows login or to do screen
+│       |── App.css        Styles
+│       ├──ToDoApp.jsx     Main UI and logic
+│       └──AuthForm.jsx    Login and sign up form
+├── server/                Express API and database
+│   ├── index.js           API routes
+│   |── db.js              Database setup and tables
+│   └── auth.js            Sign up, log in sessions.
 ├── .gitignore
 └── README.md
 ```
 
 ## API overview
 
-All routes currently act on a hardcoded test user.
+Routes under `/api/auth` are public. Every other route requires a logged-in session and only touches the current user's data.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -120,17 +126,21 @@ All routes currently act on a hardcoded test user.
 | DELETE | `/api/lists/:id/completed` | Delete checked tasks in a list |
 | PATCH | `/api/tasks/:id` | Check/uncheck a task or edit its text |
 | DELETE | `/api/tasks/:id` | Delete a task |
+| POST | `/api/auth/signup` | Create an account and log in |
+| POST | `/api/auth/login` | Log in |
+| POST | `/api/auth/logout` | Log out |
+| GET | `/api/auth/me` | Get the current user |
 
 ## Notes
 
 - The database file `todo.db` is created automatically on first run and is not committed to Git, so each machine starts with its own empty data.
-- The test user is created automatically the first time the server runs.
+- Open the app at http://localhost:5173 (not 127.0.0.1), because the server only trusts that exact address.
 
 ## Roadmap
 
 - [X] Filters (all / active / done)
 - [X] Due dates
 - [X] Task priorities
-- [ ] User accounts (sign up, log in, private lists)
+- [X] User accounts (sign up, log in, private lists)
 - [ ] Shared lists
 - [ ] Deployment
